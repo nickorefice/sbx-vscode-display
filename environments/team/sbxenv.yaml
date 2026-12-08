@@ -1,0 +1,32 @@
+# A team environment, kept in version control beside the project it opens.
+#
+# Layout (the environment file stays outside the folder the sandbox mounts,
+# so the agent can't change what a later run executes on the host):
+#
+#   my-project-env/
+#   ├── sbxenv.yaml      <- this file
+#   └── my-project/      <- the Git repository the sandbox clones
+#
+# From my-project-env:
+#   sbx env plan                 # review what it will set up
+#   sbx env run --detach         # create and start; VS Code opens on the host
+#   sbx stop my-project && sbx env rm   # remove it
+#
+# `sbx env` and `--display` are experimental (tested on macOS with sbx v0.55.1).
+# Reference: https://docs.docker.com/ai/sandboxes/configuration/environment-files/
+
+schemaVersion: "1"
+# The sandbox name appears in audit records (sandbox_id). Use a neutral name.
+name: my-project
+agent: claude
+
+workspace:
+  path: ./my-project
+  clone: true
+
+# Remote sources must be allowed in kit.allowedSources (see the README).
+kits:
+  - git+https://github.com/nickorefice/sbx-vscode-display.git#ref=v0.1.0&dir=kits/vscode-display-ext
+
+sandboxOptions:
+  display: true

@@ -1,0 +1,37 @@
+#!/bin/sh
+# Launch VS Code inside the sandbox on the --display Wayland socket.
+#
+# The compositor creates /run/display/wayland-0 when the sandbox starts. On a
+# restart the kit's startup command can run before the socket exists, so wait
+# for it, then always use the absolute path (a relative WAYLAND_DISPLAY
+# resolves under XDG_RUNTIME_DIR, which may not hold the socket).
+SOCK=/run/display/wayland-0
+i=0
+while [ ! -S "$SOCK" ] && [ "$i" -lt 60 ]; do
+  sleep 1
+  i=$((i + 1))
+done
+if [ ! -S "$SOCK" ]; then
+  echo "code-display: no display socket at $SOCK. Create the sandbox with --display." >&2
+  exit 1
+fi
+export WAYLAND_DISPLAY="$SOCK"
+
+HOME_DIR=$(getent passwd 1000 | cut -d: -f6)
+export HOME="${HOME_DIR:-$HOME}"
+USER_DATA="$HOME/.vscode-user"
+# Seed locked-down defaults on first launch: no telemetry, no updates,
+# no extension auto-update, no experiments.
+if [ ! -f "$USER_DATA/User/settings.json" ]; then
+  mkdir -p "$USER_DATA/User"
+  cp /etc/vscode-display/settings.json "$USER_DATA/User/settings.json"
+fi
+exec dbus-run-session /usr/share/code/code \
+  --ozone-platform=wayland \
+  --disable-gpu \
+  --disable-gpu-compositing \
+  --disable-component-update \
+  --no-sandbox \
+  --disable-dev-shm-usage \
+  --user-data-dir="$USER_DATA" \
+  "${WORKSPACE_DIR:-$HOME}"

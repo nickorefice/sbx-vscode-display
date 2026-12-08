@@ -1,0 +1,31 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: VS Code desktop (display) with approved extensions
+description: >-
+  VS Code, installed at image build time from Microsoft's apt repository,
+  with the Claude Code extension baked into a root-owned extensions folder.
+  A machine policy (/etc/vscode/policy.json, AllowedExtensions) refuses any
+  other extension. Workspace Trust is turned off, because the sandbox is the
+  trust boundary. Opens the sandbox workspace in a window on the host when
+  the sandbox is created with --display. Requests no network access at runtime.
+capabilities:
+  - type: com.docker.sandbox/agent-context@1
+    config:
+      content: |
+        ## VS Code
+        VS Code runs inside this sandbox. Its window shows on the host desktop.
+        If the window was closed, run `code-display &` from a terminal in the sandbox.
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command:
+            - setpriv
+            - --reuid=1000
+            - --regid=1000
+            - --init-groups
+            - /usr/local/bin/code-display
+          user: "0"
+          background: true
+          env: [WORKSPACE_DIR, PATH]
+          description: Open the workspace in VS Code as the agent user.

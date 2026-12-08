@@ -1,0 +1,38 @@
+# Per-developer defaults for Docker Sandboxes environments.
+#
+# Copy this file to your home folder as .sbxenv.yaml:
+#   macOS:    cp environments/user-defaults.sbxenv.yaml ~/.sbxenv.yaml
+#   Windows:  Copy-Item environments\user-defaults.sbxenv.yaml $HOME\.sbxenv.yaml
+#             (Windows hosts are not tested yet; see the README)
+#
+# Then, from any project folder your organization's filesystem policy allows:
+#   cd ~/src/my-project
+#   sbx env run --detach        # create the sandbox if needed; VS Code opens on the host
+#   sbx run --name <name>       # optional: attach to the agent in this terminal
+#
+# What this file sets: the agent, the VS Code kit, clone mode and the display.
+# What it can't set: network, filesystem and MCP access. Those come from your
+# organization's AI Governance policies, and nothing in this file widens them.
+#
+# `sbx env` and `--display` are experimental (tested on macOS with sbx v0.55.1).
+# Reference: https://docs.docker.com/ai/sandboxes/configuration/environment-files/
+
+schemaVersion: "1"
+agent: claude
+
+# The folder you run `sbx env` from. Clone mode gives the sandbox a private
+# Git clone, so the agent never writes to your checkout. Review its work with
+# `git fetch sandbox-<name>` on the host.
+workspace:
+  path: ${{ env.projectDir }}
+  clone: true
+
+# The VS Code kit. Pin a tag or commit so every developer gets the same build.
+# Remote sources must be allowed in kit.allowedSources (see the README).
+# To use a local copy of the kit instead, give its folder, for example:
+#   - /Users/<you>/sbx-vscode-display/kits/vscode-display-ext
+kits:
+  - git+https://github.com/nickorefice/sbx-vscode-display.git#ref=v0.1.0&dir=kits/vscode-display-ext
+
+sandboxOptions:
+  display: true

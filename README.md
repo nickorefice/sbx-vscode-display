@@ -21,6 +21,19 @@ Kits and environment files for [Docker Sandboxes](https://docs.docker.com/ai/san
 - With `display: true`, sbx provides a display socket inside the VM (`/run/display/wayland-0`), and VS Code's window is drawn on the host desktop. VS Code itself, its terminals and its extensions run in the VM.
 - VS Code is installed when the kit is built, so at runtime the kit asks for no network access. Anything VS Code tries to reach goes through the sandbox's network policy like any other process. With a deny-by-default policy, update checks and Marketplace calls are blocked and logged.
 - Clone mode gives the sandbox its own Git clone of the project. The agent never writes to your checkout; you review its commits with `git fetch sandbox-<name>`.
+- The launcher (`code-display`) waits for `/run/display/wayland-0` and sets `WAYLAND_DISPLAY` to that absolute path. In sbx v0.55.1 the sandbox's default `WAYLAND_DISPLAY` is `wayland-0`, which resolves to `$XDG_RUNTIME_DIR/wayland-0`. That socket belongs to sbx's clipboard bridge and can't show a window. Later sbx versions may set the display variables themselves; the launcher keeps working if they do.
+
+## Docker's community VS Code kit
+
+Docker's community kit repository has an experimental `vscode` kit, [docker/sbx-kits-contrib `vscode`](https://github.com/docker/sbx-kits-contrib/tree/v3/vscode), that uses `--display` too. The two differ in when VS Code is installed:
+
+| | `docker/sbx-kits-contrib` `vscode` | This repository |
+|---|---|---|
+| VS Code installed | Inside the sandbox, on first start, with `apt-get` | When the kit image is built, on the build machine |
+| Network the sandbox needs for it | Package and Marketplace hosts, declared as kit allow rules | None |
+| Extensions | Marketplace, if your policy allows it | Claude Code baked in, others refused by policy (`-ext` kit) |
+
+Under an organization policy, kit allow rules are inactive, so the community kit's install step needs those hosts allowed in your organization policy. We tested it on 2026-12-09 (sbx v0.55.1, commit `b57240b`, deny-by-default organization policy): `apt-get` got `403 Forbidden` from `deb.debian.org` and `dhi.io`, and sbx stopped with `failed to apply kit to sandbox`. Use the community kit where your policy allows package and Marketplace hosts; use this repository's kits under a deny-by-default policy.
 
 ## Quick start (macOS)
 

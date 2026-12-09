@@ -12,7 +12,7 @@
 #   sbx env run --detach         # create and start; VS Code opens on the host
 #   sbx stop my-project && sbx env rm   # remove it
 #
-# `sbx env` and `--display` are experimental (tested on macOS with sbx v0.55.1).
+# `sbx env` and `--display` are experimental (tested on macOS with sbx v0.55.1 and v0.56.0).
 # Reference: https://docs.docker.com/ai/sandboxes/configuration/environment-files/
 
 schemaVersion: "1"

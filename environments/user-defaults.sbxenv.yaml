@@ -14,7 +14,7 @@
 # What it can't set: network, filesystem and MCP access. Those come from your
 # organization's AI Governance policies, and nothing in this file widens them.
 #
-# `sbx env` and `--display` are experimental (tested on macOS with sbx v0.55.1).
+# `sbx env` and `--display` are experimental (tested on macOS with sbx v0.55.1 and v0.56.0).
 # Reference: https://docs.docker.com/ai/sandboxes/configuration/environment-files/
 
 schemaVersion: "1"

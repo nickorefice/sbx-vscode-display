@@ -2,7 +2,7 @@
 
 Kits and environment files for [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) (`sbx`). They run VS Code **inside** the sandbox's microVM, next to the coding agent, and show its window on the host desktop with the experimental `--display` option. Developers keep a familiar editor, while the files, terminals, extensions and the agent all stay behind the sandbox's isolation and your organization's AI Governance policies.
 
-> This is a community example, not an official Docker product. `sbx env`, `--display` and v3 kits are experimental and may change. Tested so far on macOS with sbx v0.55.1. Windows 11 is being tested.
+> This is a community example, not an official Docker product. `sbx env`, `--display` and v3 kits are experimental and may change. Tested so far on macOS with sbx v0.55.1 and v0.56.0. Windows 11 is being tested.
 
 ## What's here
 
@@ -21,7 +21,7 @@ Kits and environment files for [Docker Sandboxes](https://docs.docker.com/ai/san
 - With `display: true`, sbx provides a display socket inside the VM (`/run/display/wayland-0`), and VS Code's window is drawn on the host desktop. VS Code itself, its terminals and its extensions run in the VM.
 - VS Code is installed when the kit is built, so at runtime the kit asks for no network access. Anything VS Code tries to reach goes through the sandbox's network policy like any other process. With a deny-by-default policy, update checks and Marketplace calls are blocked and logged.
 - Clone mode gives the sandbox its own Git clone of the project. The agent never writes to your checkout; you review its commits with `git fetch sandbox-<name>`.
-- The launcher (`code-display`) waits for `/run/display/wayland-0` and sets `WAYLAND_DISPLAY` to that absolute path. In sbx v0.55.1 the sandbox's default `WAYLAND_DISPLAY` is `wayland-0`, which resolves to `$XDG_RUNTIME_DIR/wayland-0`. That socket belongs to sbx's clipboard bridge and can't show a window. Later sbx versions may set the display variables themselves; the launcher keeps working if they do.
+- The launcher (`code-display`) waits for `/run/display/wayland-0` and sets `WAYLAND_DISPLAY` to that absolute path. In sbx v0.55.1 and v0.56.0 the sandbox's default `WAYLAND_DISPLAY` is `wayland-0`, which resolves to `$XDG_RUNTIME_DIR/wayland-0`. That socket belongs to sbx's clipboard bridge and can't show a window. Later sbx versions may set the display variables themselves; the launcher keeps working if they do.
 
 ## Docker's community VS Code kit
 
@@ -37,10 +37,11 @@ Under an organization policy, kit allow rules are inactive, so the community kit
 
 ## Quick start (macOS)
 
-Requires sbx v0.55.1 or later, signed in.
+Use sbx v0.56.0 or later, signed in. Docker's Sandboxes team lists 0.56 or later for `--display`; the checks also passed on v0.55.1.
 
 ```sh
 # 1. One-time settings on the machine
+sbx settings set platform.allowExperimentalFeatures true
 sbx settings set feature.sandbox-display true     # --display is experimental
 sbx settings get kit.allowedSources               # note what's already allowed
 sbx settings set kit.allowedSources '["docker.io/","github.com/nickorefice/"]'   # keep your existing entries too
@@ -58,6 +59,8 @@ cd ~/src/my-project
 sbx env plan --name my-project        # review what it will set up
 sbx env run --detach --name my-project
 ```
+
+Source kits are built on the host. With Docker Desktop, sbx uses the Buildx builder from step 2. Without Docker, sbx 0.56 builds them in a helper sandbox, `sbx-kit-builder`, which runs under your organization's network policy. Under our deny-by-default policy it was blocked from Docker Hub at startup (`sbx policy log sbx-kit-builder`), and the kit build failed. We tested this on macOS with Docker hidden. A kit published as an image is pulled rather than built.
 
 VS Code opens on the project. Use `sbx env run --detach` rather than `sbx env create`, so the sandbox keeps running after the command returns. To attach to the agent in a terminal, run `sbx run --name my-project`.
 

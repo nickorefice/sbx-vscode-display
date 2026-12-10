@@ -32,7 +32,9 @@ workspace:
 # To use a local copy of the kit instead, give its folder, for example:
 #   - /Users/<you>/sbx-vscode-display/kits/vscode-display-ext
 kits:
-  - git+https://github.com/nickorefice/sbx-vscode-display.git#ref=v0.1.0&dir=kits/vscode-display-ext
+  - git+https://github.com/nickorefice/sbx-vscode-display.git#ref=v0.1.1&dir=kits/vscode-display-ext
+  # Optional secret scanning guidance and binary:
+  # - git+https://github.com/nickorefice/sbx-vscode-display.git#ref=v0.1.1&dir=kits/gitleaks
 
 sandboxOptions:
   display: true

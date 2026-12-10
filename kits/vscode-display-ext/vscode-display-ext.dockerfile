@@ -7,6 +7,10 @@ USER root
 # Install VS Code from Microsoft's apt repository at build time, so the
 # sandbox never needs to reach Microsoft at runtime.
 RUN set -eux; \
+    for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do \
+        [ -f "$source" ] || continue; \
+        sed -i -e 's|http://deb\.debian\.org/|https://deb.debian.org/|g' -e 's|http://dhi\.io/|https://dhi.io/|g' "$source"; \
+    done; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates curl gnupg; \
     install -d -m 0755 /usr/share/keyrings; \
@@ -19,11 +23,24 @@ RUN set -eux; \
     rm -f /etc/apt/sources.list.d/vscode.list; \
     rm -rf /var/lib/apt/lists/*
 
-# Approved extensions, installed at build time into a root-owned directory.
-RUN code --no-sandbox --user-data-dir /tmp/vsc-build \
-      --extensions-dir /opt/vscode-extensions \
-      --install-extension anthropic.claude-code; \
-    rm -rf /tmp/vsc-build; chmod -R a+rX /opt/vscode-extensions
+# Stage official VSIX files in the build context when the builder cannot reach the Marketplace.
+RUN --mount=type=bind,source=.,target=/kit-source \
+    set -eu; \
+    for extension in anthropic.claude-code editorconfig.editorconfig; do \
+        source="$extension"; \
+        if [ -f "/kit-source/$extension.vsix" ]; then \
+            source="/kit-source/$extension.vsix"; \
+        fi; \
+        code --no-sandbox --user-data-dir /tmp/vsc-build \
+            --extensions-dir /opt/vscode-extensions --install-extension "$source"; \
+    done; \
+    installed="$(code --no-sandbox --user-data-dir /tmp/vsc-build \
+        --extensions-dir /opt/vscode-extensions --list-extensions)"; \
+    for extension in anthropic.claude-code editorconfig.editorconfig; do \
+        printf '%s\n' "$installed" | grep -Fxi "$extension"; \
+    done; \
+    rm -rf /tmp/vsc-build; \
+    chmod -R a+rX /opt/vscode-extensions
 COPY code-display /usr/local/bin/code-display
 COPY settings.json /etc/vscode-display/settings.json
 # VS Code reads machine policy from /etc/vscode/policy.json on Linux.

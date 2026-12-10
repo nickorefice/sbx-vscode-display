@@ -4,7 +4,7 @@ kind: mixin
 displayName: VS Code desktop (display) with approved extensions
 description: >-
   VS Code, installed at image build time from Microsoft's apt repository,
-  with the Claude Code extension baked into a root-owned extensions folder.
+  with Claude Code and EditorConfig installed in a root-owned extensions folder.
   A machine policy (/etc/vscode/policy.json, AllowedExtensions) refuses any
   other extension. Workspace Trust is turned off, because the sandbox is the
   trust boundary. Opens the sandbox workspace in a window on the host when

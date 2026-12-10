@@ -1,0 +1,12 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Gitleaks before GitHub contributions
+description: Gitleaks and agent instructions for scanning changes before sending them to GitHub.
+provides: ["gitleaks@8.30.1"]
+sourceUrl: https://github.com/gitleaks/gitleaks
+
+capabilities:
+  - type: com.docker.sandbox/agent-context@1
+    config:
+      contentFile: ./gitleaks-context.md

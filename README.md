@@ -9,7 +9,8 @@ Kits and environment files for [Docker Sandboxes](https://docs.docker.com/ai/san
 | Path | What it is |
 |---|---|
 | `kits/vscode-display/` | VS Code only. Installed at build time from Microsoft's apt repository, with telemetry, updates and experiments turned off. |
-| `kits/vscode-display-ext/` | The same, plus the Claude Code extension installed in a root-owned folder, and a VS Code machine policy (`AllowedExtensions`) that refuses any other extension. Workspace Trust is off, because the sandbox is the trust boundary. |
+| `kits/vscode-display-ext/` | The same, plus Claude Code and EditorConfig installed in a root-owned folder, and a VS Code machine policy (`AllowedExtensions`) that refuses any other extension. Workspace Trust is off, because the sandbox is the trust boundary. |
+| `kits/gitleaks/` | Optional Gitleaks scanner and agent guidance for scanning changes before contributing to GitHub. |
 | `environments/user-defaults.sbxenv.yaml` | Per-developer defaults (`~/.sbxenv.yaml`): the agent, the kit, clone mode and the display, for any project. |
 | `environments/team/sbxenv.yaml` | A per-project environment file, kept in version control beside the project. |
 | `scripts/validate.sh`, `scripts/validate.ps1` | Check a running sandbox: display, VS Code, extension policy, network block, policy log and local audit record. The PowerShell version is not tested yet. |
@@ -31,7 +32,7 @@ Docker's community kit repository has an experimental `vscode` kit, [docker/sbx-
 |---|---|---|
 | VS Code installed | Inside the sandbox, on first start, with `apt-get` | When the kit image is built, on the build machine |
 | Network the sandbox needs for it | Package and Marketplace hosts, declared as kit allow rules | None |
-| Extensions | Marketplace, if your policy allows it | Claude Code baked in, others refused by policy (`-ext` kit) |
+| Extensions | Marketplace, if your policy allows it | Claude Code and EditorConfig baked in, other extensions refused by policy (`-ext` kit) |
 
 Under an organization policy, kit allow rules are inactive, so the community kit's install step needs those hosts allowed in your organization policy. We tested it on 2026-12-09 (sbx v0.55.1, commit `b57240b`, deny-by-default organization policy): `apt-get` got `403 Forbidden` from `deb.debian.org` and `dhi.io`, and sbx stopped with `failed to apply kit to sandbox`. Use the community kit where your policy allows package and Marketplace hosts; use this repository's kits under a deny-by-default policy.
 
@@ -52,7 +53,7 @@ docker buildx create --name sbx-kits --driver docker-container
 export BUILDX_BUILDER=sbx-kits
 
 # 3. Per-developer defaults
-curl -fsSL https://raw.githubusercontent.com/nickorefice/sbx-vscode-display/v0.1.0/environments/user-defaults.sbxenv.yaml -o ~/.sbxenv.yaml
+curl -fsSL https://raw.githubusercontent.com/nickorefice/sbx-vscode-display/v0.1.1/environments/user-defaults.sbxenv.yaml -o ~/.sbxenv.yaml
 
 # 4. From any project folder your filesystem policy allows
 cd ~/src/my-project
@@ -68,7 +69,9 @@ The sandbox name ends up in audit records (`sandbox_id`). Without `--name`, sbx 
 
 ### Windows 11
 
-Not tested yet. The same environment files and settings apply, with `Copy-Item environments\user-defaults.sbxenv.yaml $HOME\.sbxenv.yaml`, and `scripts\validate.ps1` in place of `validate.sh`. Results will be added to `docs/validation.md`.
+Use sbx v0.56.0 or later and enable both display settings from the quick start. VS Code runs in the Linux sandbox and opens on the Windows desktop. Use `scripts\validate.ps1` for sandbox checks.
+
+A Git kit reference builds inside `sbx-kit-builder` on machines without Docker. If that builder cannot reach the Visual Studio Marketplace, clone the release tag and follow [Build with local Marketplace packages](#build-with-local-marketplace-packages). Point the environment's VS Code kit entry to the cloned kit directory.
 
 ## Team environments
 
@@ -80,7 +83,25 @@ my-project-env/
 └── my-project/      # the Git repository the sandbox clones
 ```
 
-Keep the environment file outside the folder the sandbox mounts, so the agent can't change what a later run executes on the host. Pin the kit to a tag or commit (`#ref=v0.1.0`) so every developer gets the same build.
+Keep the environment file outside the folder the sandbox mounts, so the agent can't change what a later run executes on the host. Pin the kit to a tag or commit (`#ref=v0.1.1`) so every developer gets the same build.
+
+## Add Gitleaks guidance
+
+Add the Gitleaks mixin as a second entry under `kits:` in a local environment file. Use paths to the kit directories in your checkout.
+
+```yaml
+kits:
+  - /path/to/sbx-vscode-display/kits/vscode-display-ext
+  - /path/to/sbx-vscode-display/kits/gitleaks
+```
+
+The mixin ships a pinned Linux Gitleaks binary. The agent gets [instructions](kits/gitleaks/gitleaks-context.md) to install it if missing and scan staged changes and outgoing commits. Repository CI or branch protection can enforce the same check.
+
+### Build with local Marketplace packages
+
+When the builder cannot reach the Marketplace, download Claude Code for the sandbox's Linux architecture and the EditorConfig VSIX from their official listings. Put them next to `vscode-display-ext.dockerfile` as `anthropic.claude-code.vsix` and `editorconfig.editorconfig.vsix`. The kit uses those files during the build and verifies both extension IDs before completing.
+
+[Claude Code Marketplace listing](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code) · [EditorConfig Marketplace listing](https://marketplace.visualstudio.com/items?itemName=EditorConfig.EditorConfig)
 
 ## What governs the sandbox
 

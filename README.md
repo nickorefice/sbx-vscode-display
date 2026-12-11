@@ -2,7 +2,7 @@
 
 Kits and environment files for [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) (`sbx`). They run VS Code **inside** the sandbox's microVM, next to the coding agent, and show its window on the host desktop with the experimental `--display` option. Developers keep a familiar editor, while the files, terminals, extensions and the agent all stay behind the sandbox's isolation and your organization's AI Governance policies.
 
-> This is a community example, not an official Docker product. `sbx env`, `--display` and v3 kits are experimental and may change. Tested so far on macOS with sbx v0.55.1 and v0.56.0. Windows 11 is being tested.
+> This is a community example, not an official Docker product. `sbx env`, `--display` and v3 kits are experimental and may change. Tested on macOS with sbx v0.55.1 and v0.56.0, and on Windows 11 with sbx v0.56.0.
 
 ## What's here
 
@@ -20,7 +20,7 @@ Kits and environment files for [Docker Sandboxes](https://docs.docker.com/ai/san
 
 - The kit is a v3 **mixin** built on the same image as the agent (`docker.io/sbx/shell`). When the sandbox starts, a startup command opens the sandbox workspace in VS Code as the agent user (uid 1000).
 - With `display: true`, sbx provides a display socket inside the VM (`/run/display/wayland-0`), and VS Code's window is drawn on the host desktop. VS Code itself, its terminals and its extensions run in the VM.
-- VS Code is installed when the kit is built, so at runtime the kit asks for no network access. Anything VS Code tries to reach goes through the sandbox's network policy like any other process. With a deny-by-default policy, update checks and Marketplace calls are blocked and logged.
+- VS Code is installed when the kit is built, so at runtime the kit asks for no network access. Anything VS Code tries to reach goes through the sandbox's network policy like any other process. At runtime, update checks and Marketplace calls are subject to the organization’s network allowlist.
 - Clone mode gives the sandbox its own Git clone of the project. The agent never writes to your checkout; you review its commits with `git fetch sandbox-<name>`.
 - The launcher (`code-display`) waits for `/run/display/wayland-0` and sets `WAYLAND_DISPLAY` to that absolute path. In sbx v0.55.1 and v0.56.0 the sandbox's default `WAYLAND_DISPLAY` is `wayland-0`, which resolves to `$XDG_RUNTIME_DIR/wayland-0`. That socket belongs to sbx's clipboard bridge and can't show a window. Later sbx versions may set the display variables themselves; the launcher keeps working if they do.
 
@@ -67,11 +67,72 @@ VS Code opens on the project. Use `sbx env run --detach` rather than `sbx env cr
 
 The sandbox name ends up in audit records (`sandbox_id`). Without `--name`, sbx names the sandbox `<agent>-<folder name>`. Keep names neutral.
 
-### Windows 11
+## Windows 11 quick start from GitHub
 
-Use sbx v0.56.0 or later and enable both display settings from the quick start. VS Code runs in the Linux sandbox and opens on the Windows desktop. Use `scripts\validate.ps1` for sandbox checks.
+Verified on Windows 11 with sbx v0.56.0 and the `v0.1.1` tag. The kit builder downloads Claude Code and EditorConfig directly from Visual Studio Marketplace. VS Code and its extensions run inside the Linux sandbox, and VS Code opens on the Windows desktop.
 
-A Git kit reference builds inside `sbx-kit-builder` on machines without Docker. If that builder cannot reach the Visual Studio Marketplace, clone the release tag and follow [Build with local Marketplace packages](#build-with-local-marketplace-packages). Point the environment's VS Code kit entry to the cloned kit directory.
+### Allow the Marketplace hosts
+
+In Docker AI Governance, add a network allow rule scoped to the `persona-devops` team only. Allow these exact hosts on TCP 443. Builder audit logs recorded connections to all five during the verified run.
+
+| Host and port | Purpose |
+|---|---|
+| `marketplace.visualstudio.com:443` | Extension metadata |
+| `anthropic.gallery.vsassets.io:443` | Claude Code extension assets |
+| `anthropic.gallerycdn.vsassets.io:443` | Claude Code CDN |
+| `editorconfig.gallery.vsassets.io:443` | EditorConfig extension assets |
+| `editorconfig.gallerycdn.vsassets.io:443` | EditorConfig CDN |
+
+The builder also needs its existing HTTPS access to the package repositories (`deb.debian.org`, `dhi.io`, `packages.microsoft.com`) and Docker Hub (`registry-1.docker.io`, `auth.docker.io`, `production.cloudfront.docker.com`).
+
+### Configure sbx and start the sandbox
+
+In PowerShell on the Windows host, sign in as a Docker user covered by the team policy, refresh governance, and enable display. Append the GitHub source prefix to the machine's existing kit sources. The quoting below works in Windows PowerShell 5.1.
+
+```powershell
+sbx login
+sbx policy refresh
+sbx settings set platform.allowExperimentalFeatures true
+sbx settings set feature.sandbox-display true
+
+$prefix = 'github.com/nickorefice/'
+$previous = (sbx settings get kit.allowedSources | Out-String).Trim()
+if ($LASTEXITCODE -ne 0) { throw 'Could not read kit.allowedSources.' }
+[string[]]$sources = ConvertFrom-Json -InputObject $previous
+if ($sources -notcontains $prefix) {
+    $json = ConvertTo-Json -Compress -InputObject @($sources + $prefix)
+    $quoted = '"' + ($json -replace '(\\*)"', '$1$1\"') + '"'
+    $result = Start-Process -FilePath (Get-Command sbx).Source -ArgumentList "settings set kit.allowedSources $quoted" -NoNewWindow -Wait -PassThru
+    if ($result.ExitCode -ne 0) { throw 'Could not update kit.allowedSources.' }
+}
+```
+
+Save this as `sbxenv.yaml` in the parent folder of the Git repository `my-project`. Both kits use the published tag directly, so this workflow requires no local VSIX files.
+
+```yaml
+schemaVersion: "1"
+agent: claude
+workspace:
+  path: ./my-project
+  clone: true
+kits:
+  - 'git+https://github.com/nickorefice/sbx-vscode-display.git#ref=v0.1.1&dir=kits/vscode-display-ext'
+  - 'git+https://github.com/nickorefice/sbx-vscode-display.git#ref=v0.1.1&dir=kits/gitleaks'
+sandboxOptions:
+  display: true
+```
+
+From the folder containing `sbxenv.yaml`, choose a fresh sandbox name and run:
+
+```powershell
+sbx env plan --name my-project .\sbxenv.yaml
+sbx env run --force --detach --name my-project .\sbxenv.yaml
+sbx exec my-project gitleaks version
+```
+
+In the verified run, VS Code opened automatically, Claude Code `2.1.345` and EditorConfig `0.18.2` activated, and Gitleaks `8.30.1` scanned a staged test file successfully.
+
+If your builder has no Marketplace access, use [Build with local Marketplace packages](#build-with-local-marketplace-packages).
 
 ## Team environments
 
